@@ -142,6 +142,14 @@ button.sm{font-size:12.5px;padding:3px 10px;line-height:1.4}
 .ajuda-box li{margin:3px 0}
 /* ===== PIX ===== */
 .pix{user-select:all;-webkit-user-select:all;cursor:pointer;color:var(--tx);overflow-wrap:anywhere}
+/* ===== botão de copiar ===== */
+.meta{position:relative}
+.meta.hc{padding:0 28px}
+button.cp{position:absolute;top:50%;transform:translateY(-50%);width:22px;height:20px;padding:0;display:grid;place-items:center;border:1px solid var(--bd);border-radius:5px;background:var(--card);color:var(--mut);line-height:1}
+button.cp svg{pointer-events:none}
+button.cp:hover{color:var(--tx);border-color:var(--ac)}
+button.cp.ok{color:var(--green);border-color:var(--green)}
+.cp-r{right:0}.cp-l{left:0}
 </style>
 </head>
 <body>
@@ -217,6 +225,10 @@ const fmt=ms=>`${pad(ms/3600000|0)}:${pad(ms/60000%60|0)}:${pad(ms/1000%60|0)},$
 const PAL=['#ffe14d','#8ce99a','#74c0fc','#ffa8a8','#d0bfff','#ffc078','#99e9f2','#fcc2d7'];
 const color=t=>PAL[t%PAL.length];
 const LIM=100;
+const IC_COPY='<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5"/></svg>';
+const IC_OK='<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>';
+/* botão de copiar: side 'r' = canto direito da coluna (original), 'l' = canto esquerdo (coluna da direita) */
+const cpBtn=(t,side)=>`<button type="button" class="cp cp-${side}" data-cp="${encodeURIComponent(t)}" title="Copiar texto" aria-label="Copiar texto">${IC_COPY}</button>`;
 
 /* ---------- Parsers (extensível) ---------- */
 const Parsers={list:[],register(p){this.list.push(p)},
@@ -416,7 +428,7 @@ const sortedCues=f=>f.sc||(f.sc=[...f.cues].sort((x,y)=>x.start-y.start));
 const isRev=f=>f.role==='t'&&f.partner&&!S.trans[f.id];
 function srcHtml(c,P,tags,short){
   const p=pair(c,sortedCues(P));
-  return `<div class="ol">${p.length?p.map(t=>`<div><div class="meta">${short?fmt(t.start):`${fmt(t.start)} → ${fmt(t.end)}`}</div><div class="tx">${esc(tags?t.raw:t.plain)}</div></div>`).join(''):'<em>Original não encontrado.</em>'}</div>`;
+  return `<div class="ol">${p.length?p.map(t=>`<div><div class="meta hc">${short?fmt(t.start):`${fmt(t.start)} → ${fmt(t.end)}`}${cpBtn(tags?t.raw:t.plain,'r')}</div><div class="tx">${esc(tags?t.raw:t.plain)}</div></div>`).join(''):'<em>Original não encontrado.</em>'}</div>`;
 }
 function autoPair(){
   for(const k in S.trans)if(S.trans[k].auto)delete S.trans[k];
@@ -543,10 +555,10 @@ function renderResults(){
     }else h3=`<h3>${esc(f.name)} <span class="cnt">${g.matches.length}</span></h3>`;
     html+=`<div class="grp">${h3}`;
     for(const m of g.matches.slice(0,g.lim)){
-      const c=f.cues[m.i];
+      const c=f.cues[m.i],ct=tags?c.raw:c.plain;
       const H=hl(c,m.ts.map(t=>[R.rxs[t],color(t)]),tags,R.exact);
-      const mt=`<div class="meta">${multi?m.ts.map(t=>`<span class="tag" style="background:${color(t)}">${esc(R.terms[t])}</span>`).join(''):''}<span>#${c.n}</span><span>${fmt(c.start)}</span></div>`;
-      html+=`<article class="m"${multi?` style="--tc:${color(m.t)}"`:''}><div class="mb">${P?`<div class="cols">${srcHtml(c,P,tags,true)}<div class="tr"><div>${mt}<div class="tx">${H}</div></div></div></div>`:T?`<div class="cols"><div>${mt}<div class="tx">${H}</div></div>${trHtml(c,T,tags,true)}</div>`:`${mt}<div class="tx">${H}</div>`}</div>
+      const mt=side=>`<div class="meta hc">${multi?m.ts.map(t=>`<span class="tag" style="background:${color(t)}">${esc(R.terms[t])}</span>`).join(''):''}<span>#${c.n}</span><span>${fmt(c.start)}</span>${cpBtn(ct,side)}</div>`;
+      html+=`<article class="m"${multi?` style="--tc:${color(m.t)}"`:''}><div class="mb">${P?`<div class="cols">${srcHtml(c,P,tags,true)}<div class="tr"><div>${mt('l')}<div class="tx">${H}</div></div></div></div>`:T?`<div class="cols"><div>${mt('r')}<div class="tx">${H}</div></div>${trHtml(c,T,tags,true)}</div>`:`${mt('r')}<div class="tx">${H}</div>`}</div>
         <div class="bt">${P?'':`<button class="blue" data-tr="${f.id}">${T?'Trocar tradução':'Carregar tradução'}</button>`}<button data-ctx="${f.id}:${m.i}:${m.t}">Mostrar contexto</button></div></article>`;
     }
     if(g.matches.length>g.lim)html+=`<button class="more" data-more="${g.fid}">Mostrar mais (${g.matches.length-g.lim} restantes)</button>`;
@@ -572,7 +584,7 @@ function pair(c,T){
 }
 function trHtml(c,T,tags,short){
   const p=pair(c,T.cues);
-  return `<div class="tr">${p.length?p.map(t=>`<div><div class="meta">${short?fmt(t.start):`${fmt(t.start)} → ${fmt(t.end)}`}</div><div class="tx">${esc(tags?t.raw:t.plain)}</div></div>`).join(''):'<em>Tradução não encontrada.</em>'}</div>`;
+  return `<div class="tr">${p.length?p.map(t=>`<div><div class="meta hc">${short?fmt(t.start):`${fmt(t.start)} → ${fmt(t.end)}`}${cpBtn(tags?t.raw:t.plain,'l')}</div><div class="tx">${esc(tags?t.raw:t.plain)}</div></div>`).join(''):'<em>Tradução não encontrada.</em>'}</div>`;
 }
 function openCtx(fid,i,t){
   const g=S.results.groups.find(x=>x.fid===fid),mm=g&&g.matches.find(x=>x.i===i),ts=mm?mm.ts:[t];
@@ -587,9 +599,9 @@ function renderCtx(){
   if(a>0)h+=`<button class="more" data-cm="b">Mostrar mais contexto anterior</button>`;
   for(let k=a;k<=b;k++){
     const c=f.cues[k],cur=k===X.i;
-    const own=`<div><div class="meta"><span>#${c.n}</span><span>${fmt(c.start)} → ${fmt(c.end)}</span>${cur&&X.multi?X.terms.map(([t,cl])=>`<span class="tag" style="background:${cl}">${esc(t)}</span>`).join(''):''}</div>
+    const own=side=>`<div><div class="meta hc"><span>#${c.n}</span><span>${fmt(c.start)} → ${fmt(c.end)}</span>${cur&&X.multi?X.terms.map(([t,cl])=>`<span class="tag" style="background:${cl}">${esc(t)}</span>`).join(''):''}${cpBtn(tags?c.raw:c.plain,side)}</div>
       <div class="tx">${hl(c,cur?X.hits:null,tags,X.exact)}</div></div>`;
-    h+=`<div class="cx${cur?' cur':''}">${P?`${srcHtml(c,P,tags)}<div class="tr">${own}</div>`:own+(T?trHtml(c,T,tags):'')}</div>`;
+    h+=`<div class="cx${cur?' cur':''}">${P?`${srcHtml(c,P,tags)}<div class="tr">${own('l')}</div>`:own('r')+(T?trHtml(c,T,tags):'')}</div>`;
   }
   if(b<f.cues.length-1)h+=`<button class="more" data-cm="a">Mostrar mais contexto posterior</button>`;
   const box=$('#ctx');box.className=T||P?'two':'';$('#trBtn').hidden=!!P;box.innerHTML=h;
@@ -684,6 +696,24 @@ $('#trIn').onchange=async e=>{
   busy(false);renderResults();
   if(S.ctx&&S.ctx.fid===fid&&$('#dlg').open)renderCtx();
 };
+
+/* ---------- Copiar texto ---------- */
+async function copyText(t,host){
+  try{await navigator.clipboard.writeText(t);return true}catch{}
+  try{
+    const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');
+    ta.style.cssText='position:fixed;top:0;left:0;opacity:0';
+    host.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok;
+  }catch{return false}
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest&&e.target.closest('button.cp');if(!b)return;
+  const ok=await copyText(decodeURIComponent(b.dataset.cp),b.closest('dialog')||document.body);
+  clearTimeout(b._t);
+  b.innerHTML=ok?IC_OK:IC_COPY;b.classList.toggle('ok',ok);
+  b.title=ok?'Copiado':'Não foi possível copiar';
+  b._t=setTimeout(()=>{b.innerHTML=IC_COPY;b.classList.remove('ok');b.title='Copiar texto'},1500);
+});
 
 renderFiles();setMode('live');
 </script>
