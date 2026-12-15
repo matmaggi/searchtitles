@@ -196,6 +196,8 @@ Nenhuma legenda é enviada a nenhum servidor.</p>
   <div class="row" style="justify-content:center">
     <label><input type="checkbox" id="showTags"> Mostrar tags originais</label>
     <label><input type="checkbox" id="showEmpty"> Mostrar arquivos sem correspondência</label>
+    <span class="sep" aria-hidden="true">•</span>
+    <label title="Ordena os resultados pelo nome do arquivo, considerando o número do episódio (E2 vem antes de E10). A escolha fica salva neste navegador.">Ordem: <select id="ord"><option value="asc">Crescente</option><option value="desc">Decrescente</option></select></label>
   </div>
   <div id="busy" hidden><span id="busyTx"></span><progress id="pg"></progress></div>
   <div id="sum" class="mut" style="margin-top:8px"></div>
@@ -535,12 +537,23 @@ function hl(c,hits,tags,exact){
   return out;
 }
 
+/* ---------- Ordem dos resultados (salva no navegador) ---------- */
+const ORD_KEY='searchtitles.ordem';
+function loadOrd(){try{return localStorage.getItem(ORD_KEY)==='desc'?'desc':'asc'}catch{return'asc'}}
+function saveOrd(v){try{localStorage.setItem(ORD_KEY,v)}catch{}}
+const NAT=new Intl.Collator('pt',{numeric:true,sensitivity:'base'});
+/* ordena por nome de arquivo em ordem natural (números por valor), sem refazer a busca */
+function orderedGroups(gs){
+  const nm=id=>(S.files.find(x=>x.id===id)||{}).name||'',d=S.ord==='desc'?-1:1;
+  return [...gs].sort((a,b)=>d*NAT.compare(nm(a.fid),nm(b.fid)));
+}
+
 /* ---------- Resultados ---------- */
 function renderResults(){
   const R=S.results,box=$('#results'),tags=$('#showTags').checked,showEmpty=$('#showEmpty').checked;
   if(!R){box.innerHTML='';$('#sum').textContent='';return}
   let html='',total=0,nf=0;const multi=R.terms.length>1;
-  for(const g of R.groups){
+  for(const g of orderedGroups(R.groups)){
     const f=S.files.find(x=>x.id===g.fid);if(!f)continue;
     const T=S.trans[f.id],P=isRev(f)?f.partner:null;
     if(!g.matches.length){
@@ -662,6 +675,7 @@ $('#chips').onclick=e=>{
 };
 ['cs','whole'].forEach(id=>$('#'+id).onchange=runAuto);
 $('#showEmpty').onchange=renderResults;
+$('#ord').onchange=e=>{S.ord=e.target.value==='desc'?'desc':'asc';saveOrd(S.ord);renderResults()};
 function setTags(v){
   $('#showTags').checked=$('#showTags2').checked=v;
   renderResults();
@@ -715,6 +729,7 @@ document.addEventListener('click',async e=>{
   b._t=setTimeout(()=>{b.innerHTML=IC_COPY;b.classList.remove('ok');b.title='Copiar texto'},1500);
 });
 
+$('#ord').value=S.ord=loadOrd();
 renderFiles();setMode('live');
 </script>
 </body>
