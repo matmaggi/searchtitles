@@ -397,7 +397,7 @@ async function loadFile(f){
 
 /* ---------- Pareamento automático por nome ---------- */
 const LANG=new Set(['en','eng','english','pt','br','ptbr','por','portuguese']);
-const NOISE=new Set([...LANG,'source','translation','template','subtitle','subtitles','language','mezz','full']);
+const NOISE=new Set([...LANG,'us','gb','source','translation','template','subtitle','subtitles','language','mezz','full','original','proofread']);
 /* role: 's' origem, 't' tradução. key: nome sem idioma, data/hora, versão e fps. */
 function nameInfo(name){
   const ex=Parsers.list.flatMap(p=>p.exts).join('|');
@@ -412,7 +412,7 @@ function nameInfo(name){
   else if(has('source')||has('template'))role='s';
   else{
     const en=['en','eng','english'].some(has),pt=['pt','ptbr','por','portuguese'].some(has);
-    role=en&&!pt?'s':pt&&!en?'t':(has('subtitle')||has('subtitles'))?'t':null;
+    role=en&&!pt?'s':pt&&!en?'t':has('original')?'s':has('proofread')?'t':(has('subtitle')||has('subtitles'))?'t':null;
   }
   const key=[...new Set(t.filter(x=>!NOISE.has(x)))];
   return{role,key,dg:key.filter(x=>/\d/.test(x)).sort().join()};
